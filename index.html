@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPL Auction Pro System</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;700&family=Roboto:wght@400;500&family=Teko:wght@600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-dark: #0f0f0f;
+            --bg-panel: #1a1a1a;
+            --bg-input: #000000;
+            --accent-green: #39ff14;
+            --accent-orange: #ff5722;
+            --accent-blue: #00ccff;
+            --text-main: #ffffff;
+            --text-muted: #888;
+            --font-head: 'Oswald', sans-serif;
+            --font-num: 'Teko', sans-serif;
+            --font-body: 'Roboto', sans-serif;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; scrollbar-width: thin; scrollbar-color: var(--accent-green) #222; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: var(--font-body);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- Header --- */
+        header {
+            padding: 10px 20px;
+            background: linear-gradient(90deg, #000 0%, #111 50%, #000 100%);
+            border-bottom: 2px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 10;
+        }
+
+        h1 {
+            font-family: var(--font-head);
+            text-transform: uppercase;
+            font-size: 1.8rem;
+            letter-spacing: 1px;
+        }
+        h1 span { color: var(--accent-green); }
+
+        /* --- Layout Grid --- */
+        .app-container {
+            display: grid;
+            grid-template-columns: 280px 1fr; /* Sidebar | Main Area */
+            grid-template-rows: 1fr 250px; /* Main Stage | Teams Dashboard */
+            height: calc(100vh - 60px);
+            gap: 1px;
+            background: #333; /* Border color via gap */
+        }
+
+        /* --- Sidebar (Player List) --- */
+        .sidebar {
+            background: var(--bg-panel);
+            grid-row: 1 / -1;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid #333;
+        }
+
+        .sidebar-header {
+            padding: 15px;
+            background: #111;
+            border-bottom: 1px solid #333;
+            font-family: var(--font-head);
+            font-size: 1.1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .add-btn {
+            background: var(--accent-blue);
+            border: none;
+            color: #000;
+            font-weight: bold;
+            padding: 2px 8px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            border-radius: 2px;
+        }
+
+        .player-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
+        }
+
+        .list-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #2a2a2a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: 0.2s;
+            opacity: 0.6;
+        }
+
+        .list-item.active {
+            background: rgba(57, 255, 20, 0.1);
+            border-left: 4px solid var(--accent-green);
+            opacity: 1;
+        }
+
+        .list-item.sold {
+            text-decoration: line-through;
+            color: var(--text-muted);
+            background: #151515;
+        }
+
+        .tier-badge {
+            font-family: var(--font-num);
+            font-size: 1rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            min-width: 30px;
+            text-align: center;
+        }
+        .tier-A { background: var(--accent-orange); color: #fff; }
+        .tier-B { background: #444; color: #ccc; }
+
+        /* --- Management Panel (CSV/Add) --- */
+        .mgmt-panel {
+            padding: 10px;
+            background: #080808;
+            border-top: 1px solid #333;
+            display: none; /* Toggled by JS */
+        }
+        .mgmt-panel.show { display: block; animation: slideUp 0.3s; }
+        
+        .mgmt-row { display: flex; gap: 5px; margin-bottom: 5px; }
+        .mgmt-input {
+            background: #222; border: 1px solid #444; color: white;
+            padding: 5px; flex: 1; font-family: var(--font-body);
+        }
+        .file-upload { width: 100%; font-size: 0.8rem; color: #888; margin-top: 5px; }
+
+        /* --- Main Stage (Auction Area) --- */
+        .stage {
+            background: url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PCEtLSBQYXR0ZXJuIC0tPjxwYXRoIGQ9Ik0wIDQwTDQwIDBIMjBMMCAyMHoiIGZpbGw9IiMzMzMiIGZpbGwtb3BhY2l0eT0iMC4wNSIvPjwvc3ZnPg==') var(--bg-dark);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Player Card */
+        .card {
+            width: 600px;
+            background: var(--bg-panel);
+            border: 1px solid #333;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+            position: relative;
+            z-index: 2;
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .card-header {
+            height: 120px;
+            background: #222;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .card-header::after {
+            content: '';
+            position: absolute;
+            width: 200%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            transform: skewX(-20deg) translateX(-150%);
+            animation: shine 3s infinite;
+        }
+
+        .card-body {
+            padding: 20px 30px;
+            text-align: center;
+        }
+
+        .p-sport-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            background: var(--accent-green);
+            color: #000;
+            font-family: var(--font-head);
+            font-weight: bold;
+            transform: skewX(-10deg);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .p-name { font-family: var(--font-head); font-size: 3rem; line-height: 1.1; margin-bottom: 10px; text-transform: uppercase; }
+        .p-meta { font-size: 1.2rem; color: var(--text-muted); display: flex; justify-content: center; gap: 20px; }
+        .rating-box { border: 1px solid var(--accent-orange); color: var(--accent-orange); padding: 0 8px; border-radius: 4px; }
+
+        /* Controls */
+        .controls {
+            margin-top: 30px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 600px;
+            background: #000;
+            padding: 15px;
+            border: 1px solid #333;
+        }
+
+        input, select {
+            width: 100%; background: #111; border: 1px solid #444;
+            color: #fff; padding: 12px; font-family: var(--font-num); font-size: 1.2rem;
+        }
+
+        input:focus, select:focus { border-color: var(--accent-green); outline: none; }
+
+        .btn-grp { grid-column: 1 / -1; display: flex; gap: 10px; margin-top: 10px; }
+
+        button {
+            flex: 1; padding: 15px; font-family: var(--font-head); font-size: 1.5rem;
+            text-transform: uppercase; border: none; cursor: pointer; transition: all 0.2s;
+        }
+
+        .btn-sold { background: var(--accent-green); color: black; font-weight: bold; position: relative; overflow: hidden; }
+        .btn-sold:hover { background: #fff; box-shadow: 0 0 20px var(--accent-green); transform: scale(1.02); }
+        .btn-pass { background: #333; color: white; }
+        .btn-pass:hover { background: #444; }
+
+        /* --- Dashboard (Bottom) --- */
+        .dashboard {
+            grid-column: 2;
+            background: #121212;
+            border-top: 1px solid #333;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 10px;
+            overflow-x: auto;
+        }
+
+        .team-panel {
+            background: #181818;
+            border: 1px solid #2a2a2a;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .team-head {
+            padding: 10px;
+            border-bottom: 2px solid;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #000;
+        }
+        .t-name { font-family: var(--font-head); font-size: 1rem; }
+        .t-budget { font-family: var(--font-num); font-size: 1.3rem; color: #fff; }
+
+        .team-list { flex: 1; overflow-y: auto; padding: 5px; font-size: 0.85rem; }
+        .team-list li { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #222; }
+        
+        /* Colors for Teams */
+        .team-alpha { border-color: #ff0055; }
+        .team-beta { border-color: #00ccff; }
+        .team-gamma { border-color: #ffff00; }
+        .team-delta { border-color: #bd00ff; }
+
+        /* --- Animations --- */
+        @keyframes shine { 0% { transform: skewX(-20deg) translateX(-150%); } 100% { transform: skewX(-20deg) translateX(150%); } }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes shake { 0% { transform: translateX(0); } 25% { transform: translateX(-5px) rotate(-2deg); } 75% { transform: translateX(5px) rotate(2deg); } 100% { transform: translateX(0); } }
+        @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        .card.animate-out { animation: shake 0.5s ease-in-out; opacity: 0; transform: scale(1.2); }
+        .card.animate-in { animation: popIn 0.5s ease-out; }
+
+        /* Confetti Particles */
+        .particle {
+            position: absolute;
+            width: 8px; height: 8px;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        /* Alert Box */
+        #alert-box {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(255, 0, 0, 0.8); padding: 10px 20px; border-radius: 4px;
+            font-weight: bold; display: none; z-index: 100;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .app-container { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; height: 100vh; overflow-y: auto; }
+            .sidebar { height: 150px; grid-row: 1; border-bottom: 1px solid #333; }
+            .dashboard { grid-column: 1; grid-template-columns: 1fr 1fr; height: auto; }
+            .card { width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>IPL <span>Auction</span></h1>
+        <div style="font-family: var(--font-num); color: #666;">SEASON 2025</div>
+    </header>
+
+    <div class="app-container">
+        
+        <!-- LEFT SIDEBAR: PLAYER LIST -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <span>PLAYER QUEUE</span>
+                <button class="add-btn" onclick="toggleMgmt()">+ ADD / CSV</button>
+            </div>
+            
+            <!-- Management / Input Panel -->
+            <div class="mgmt-panel" id="mgmt-panel">
+                <div class="mgmt-row">
+                    <input type="text" id="new-name" class="mgmt-input" placeholder="Name">
+                    <input type="text" id="new-sport" class="mgmt-input" placeholder="Sport" style="width: 60px;">
+                </div>
+                <div class="mgmt-row">
+                    <input type="text" id="new-role" class="mgmt-input" placeholder="Pos">
+                    <input type="number" id="new-rate" class="mgmt-input" placeholder="Rat" style="width: 60px;">
+                    <button class="add-btn" onclick="addManualPlayer()">ADD</button>
+                </div>
+                <div style="border-top: 1px solid #333; padding-top:5px;">
+                    <small style="color:#666;">CSV Format: Name,Sport,Role,Rating</small>
+                    <input type="file" id="csv-file" class="file-upload" accept=".csv" onchange="handleCSV(this)">
+                </div>
+            </div>
+
+            <ul class="player-list" id="player-list-ui">
+                <!-- Generated by JS -->
+            </ul>
+        </div>
+
+        <!-- CENTER: AUCTION STAGE -->
+        <div class="stage" id="stage-area">
+            <div id="alert-box"></div>
+
+            <div class="card animate-in" id="main-card">
+                <div class="card-header">
+                    <span id="p-icon" style="font-size: 5rem;">🏏</span>
+                </div>
+                <div class="card-body">
+                    <span class="p-sport-badge" id="p-sport">CRICKET</span>
+                    <div class="p-name" id="p-name">Player Name</div>
+                    <div class="p-meta">
+                        <span id="p-role">Role</span>
+                        <span class="rating-box" id="p-rate">95</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <div style="grid-column: 1;">
+                    <label style="color:#666; font-size:0.8rem; display:block; margin-bottom:5px;">BID AMOUNT</label>
+                    <input type="number" id="bid-amount" placeholder="500">
+                </div>
+                <div style="grid-column: 2;">
+                    <label style="color:#666; font-size:0.8rem; display:block; margin-bottom:5px;">WINNING TEAM</label>
+                    <select id="team-select"></select>
+                </div>
+                <div class="btn-grp">
+                    <button class="btn-pass" onclick="passPlayer()">UNSOLD</button>
+                    <button class="btn-sold" id="btn-sold" onclick="soldPlayer(event)">SOLD</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTTOM: TEAMS DASHBOARD -->
+        <div class="dashboard" id="dashboard">
+            <!-- Generated by JS -->
+        </div>
+
+    </div>
+
+    <script>
+        // --- Data State ---
+        let players = [
+            { name: 'Shakib Al Hasan', sport: 'Cricket', role: 'All-Rounder', rating: 94, status: 'pending' },
+            { name: 'Lionel Messi', sport: 'Football', role: 'Forward', rating: 99, status: 'pending' },
+            { name: 'Virat Kohli', sport: 'Cricket', role: 'Batter', rating: 92, status: 'pending' },
+            { name: 'Cristiano Ronaldo', sport: 'Football', role: 'Striker', rating: 95, status: 'pending' },
+            { name: 'Rashid Khan', sport: 'Cricket', role: 'Bowler', rating: 89, status: 'pending' }
+        ];
+
+        const teams = [
+            { id: 'alpha', name: 'Team Alpha', budget: 5000, color: '#ff0055', players: [] },
+            { id: 'beta',  name: 'Team Beta',  budget: 5000, color: '#00ccff', players: [] },
+            { id: 'gamma', name: 'Team Gamma', budget: 5000, color: '#ffff00', players: [] },
+            { id: 'delta', name: 'Team Delta', budget: 5000, color: '#bd00ff', players: [] }
+        ];
+
+        let currentIndex = 0;
+
+        // --- DOM Access ---
+        const dom = {
+            list: document.getElementById('player-list-ui'),
+            card: document.getElementById('main-card'),
+            pName: document.getElementById('p-name'),
+            pSport: document.getElementById('p-sport'),
+            pRole: document.getElementById('p-role'),
+            pRate: document.getElementById('p-rate'),
+            pIcon: document.getElementById('p-icon'),
+            dash: document.getElementById('dashboard'),
+            select: document.getElementById('team-select'),
+            bid: document.getElementById('bid-amount'),
+            alert: document.getElementById('alert-box'),
+            mgmt: document.getElementById('mgmt-panel')
+        };
+
+        // --- Initialization ---
+        function init() {
+            renderList();
+            renderTeams();
+            populateSelect();
+            loadCard();
+        }
+
+        // --- Render UI ---
+        function renderList() {
+            dom.list.innerHTML = '';
+            players.forEach((p, i) => {
+                const li = document.createElement('li');
+                // Logic for Tier (A/B)
+                const tier = parseInt(p.rating) >= 90 ? 'A' : 'B';
+                const tierClass = parseInt(p.rating) >= 90 ? 'tier-A' : 'tier-B';
+
+                li.className = `list-item ${i === currentIndex ? 'active' : ''} ${p.status === 'sold' ? 'sold' : ''}`;
+                li.innerHTML = `
+                    <div style="display:flex; flex-direction:column;">
+                        <span style="font-weight:bold; font-size:0.95rem;">${p.name}</span>
+                        <span style="font-size:0.75rem; color:#666;">${p.sport} • ${p.role}</span>
+                    </div>
+                    <span class="tier-badge ${tierClass}">${tier}</span>
+                `;
+                // Click to jump to player (admin feature)
+                if(p.status === 'pending') {
+                    li.onclick = () => { currentIndex = i; loadCard(); renderList(); };
+                }
+                dom.list.appendChild(li);
+            });
+        }
+
+        function renderTeams() {
+            dom.dash.innerHTML = '';
+            teams.forEach(t => {
+                const div = document.createElement('div');
+                div.className = 'team-panel';
+                div.style.borderColor = t.color;
+                
+                let pList = t.players.map(p => 
+                    `<li><span>${p.name}</span> <span style="color:${t.color}">${p.cost}</span></li>`
+                ).join('');
+
+                div.innerHTML = `
+                    <div class="team-head" style="border-color:${t.color}">
+                        <span class="t-name" style="color:${t.color}">${t.name}</span>
+                        <span class="t-budget">${t.budget}</span>
+                    </div>
+                    <ul class="team-list">${pList}</ul>
+                `;
+                dom.dash.appendChild(div);
+            });
+        }
+
+        function populateSelect() {
+            dom.select.innerHTML = '<option value="">Select Team</option>';
+            teams.forEach(t => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.innerText = t.name;
+                dom.select.appendChild(opt);
+            });
+        }
+
+        function loadCard() {
+            if (currentIndex >= players.length) {
+                dom.pName.innerText = "AUCTION ENDED";
+                dom.pSport.innerText = "-";
+                dom.pRole.innerText = "Thank you";
+                return;
+            }
+
+            const p = players[currentIndex];
+            
+            // Reset Animation
+            dom.card.classList.remove('animate-out');
+            dom.card.classList.remove('animate-in');
+            void dom.card.offsetWidth; // trigger reflow
+            dom.card.classList.add('animate-in');
+
+            dom.pName.innerText = p.name;
+            dom.pSport.innerText = p.sport;
+            dom.pRole.innerText = p.role;
+            dom.pRate.innerText = p.rating;
+
+            // Icon Logic
+            if (p.sport.toLowerCase().includes('cricket')) {
+                dom.pIcon.innerText = '🏏';
+                dom.pSport.style.background = 'var(--accent-blue)';
+            } else {
+                dom.pIcon.innerText = '⚽';
+                dom.pSport.style.background = 'var(--accent-orange)';
+            }
+
+            dom.bid.value = '';
+            dom.select.value = '';
+        }
+
+        // --- Logic: Sold & Pass ---
+        function soldPlayer(e) {
+            const bid = parseInt(dom.bid.value);
+            const teamId = dom.select.value;
+
+            if(!bid || !teamId) { showAlert("Enter Bid & Select Team!"); return; }
+
+            const team = teams.find(t => t.id === teamId);
+            if(team.budget < bid) { showAlert("Not enough budget!"); return; }
+
+            // 1. Trigger Animation
+            createConfetti(e.clientX, e.clientY);
+            dom.card.classList.add('animate-out');
+
+            // 2. Update Data
+            setTimeout(() => {
+                team.budget -= bid;
+                team.players.push({ name: players[currentIndex].name, cost: bid });
+                players[currentIndex].status = 'sold';
+
+                // 3. Next Player
+                findNextPlayer();
+                
+                // 4. Re-render
+                renderTeams();
+                renderList();
+                loadCard();
+            }, 600); // Wait for animation
+        }
+
+        function passPlayer() {
+            players[currentIndex].status = 'unsold'; // Optional logic
+            dom.card.style.opacity = '0.5';
+            setTimeout(() => {
+                findNextPlayer();
+                renderList();
+                loadCard();
+                dom.card.style.opacity = '1';
+            }, 300);
+        }
+
+        function findNextPlayer() {
+            // Find next pending player
+            let next = -1;
+            for(let i = currentIndex + 1; i < players.length; i++) {
+                if(players[i].status === 'pending') { next = i; break; }
+            }
+            if(next !== -1) currentIndex = next;
+            else currentIndex++; // End of list
+        }
+
+        function showAlert(msg) {
+            dom.alert.innerText = msg;
+            dom.alert.style.display = 'block';
+            setTimeout(() => dom.alert.style.display = 'none', 2000);
+        }
+
+        // --- Management: Add & CSV ---
+        function toggleMgmt() {
+            dom.mgmt.classList.toggle('show');
+        }
+
+        function addManualPlayer() {
+            const name = document.getElementById('new-name').value;
+            const sport = document.getElementById('new-sport').value;
+            const role = document.getElementById('new-role').value;
+            const rate = document.getElementById('new-rate').value;
+
+            if(name && sport) {
+                players.push({ name, sport, role, rating: rate || 80, status: 'pending' });
+                renderList();
+                document.getElementById('new-name').value = '';
+            }
+        }
+
+        function handleCSV(input) {
+            const file = input.files[0];
+            if(!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const text = e.target.result;
+                const lines = text.split('\n');
+                let count = 0;
+                lines.forEach(line => {
+                    const parts = line.split(',');
+                    if(parts.length >= 2) {
+                        players.push({
+                            name: parts[0].trim(),
+                            sport: parts[1]?.trim() || 'General',
+                            role: parts[2]?.trim() || 'Player',
+                            rating: parts[3]?.trim() || 80,
+                            status: 'pending'
+                        });
+                        count++;
+                    }
+                });
+                showAlert(`Imported ${count} players!`);
+                renderList();
+            };
+            reader.readAsText(file);
+        }
+
+        // --- Animation: Confetti Effect ---
+        function createConfetti(x, y) {
+            const colors = ['#39ff14', '#ff5722', '#00ccff', '#ffffff', '#ffff00'];
+            
+            for (let i = 0; i < 60; i++) {
+                const p = document.createElement('div');
+                p.classList.add('particle');
+                document.body.appendChild(p);
+
+                // Random Properties
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = 50 + Math.random() * 150;
+                const tx = Math.cos(angle) * velocity;
+                const ty = Math.sin(angle) * velocity;
+
+                p.style.backgroundColor = color;
+                p.style.left = x + 'px';
+                p.style.top = y + 'px';
+                
+                // Animate with Web Animations API
+                const animation = p.animate([
+                    { transform: `translate(0,0) scale(1)`, opacity: 1 },
+                    { transform: `translate(${tx}px, ${ty}px) scale(0)`, opacity: 0 }
+                ], {
+                    duration: 800 + Math.random() * 500,
+                    easing: 'cubic-bezier(0, .9, .57, 1)'
+                });
+
+                animation.onfinish = () => p.remove();
+            }
+        }
+
+        // Start
+        init();
+
+    </script>
+</body>
+</html>
